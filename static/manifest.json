@@ -1,0 +1,17 @@
+{
+  "name": "LocalCloud",
+  "short_name": "LocalCloud",
+  "description": "Deine private lokale Cloud zwischen Windows-PC und Android-Tablet",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#0b0e14",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

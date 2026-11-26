@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>LocalCloud — Private Cloud</title>
+  <meta name="description" content="Private lokale Cloud für vollen Dateizugriff zwischen Windows-11-PC und Android-Tablet über WLAN und Tailscale." />
+  <meta name="theme-color" content="#0b0e14" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Auth / Setup Overlay -->
+  <section id="auth-screen" class="auth-screen hidden" aria-label="Anmeldung">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="/static/icon.svg" alt="LocalCloud Logo" class="auth-logo" width="44" height="44" />
+        <div>
+          <h1 id="auth-title" class="auth-title">LocalCloud</h1>
+          <p id="auth-subtitle" class="auth-subtitle">Private Cloud auf deinem PC</p>
+        </div>
+      </div>
+
+      <form id="auth-form" class="auth-form" autocomplete="off">
+        <div class="field">
+          <label for="auth-password" id="auth-password-label">Passwort</label>
+          <input
+            id="auth-password"
+            type="password"
+            placeholder="Passwort eingeben"
+            required
+            minlength="4"
+            autocomplete="current-password"
+          />
+        </div>
+        <div class="field hidden" id="auth-confirm-wrap">
+          <label for="auth-password-confirm">Passwort wiederholen</label>
+          <input
+            id="auth-password-confirm"
+            type="password"
+            placeholder="Passwort bestätigen"
+            minlength="4"
+            autocomplete="new-password"
+          />
+        </div>
+        <p id="auth-error" class="form-error hidden" role="alert"></p>
+        <button type="submit" id="auth-submit-btn" class="btn btn-primary btn-block">Anmelden</button>
+      </form>
+
+      <p id="auth-hint" class="auth-hint">
+        Alle Daten bleiben lokal auf deinem PC. Kein externer Cloud-Speicher.
+      </p>
+    </div>
+  </section>
+
+  <!-- Main Application Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Navigation">
+      <div class="sidebar-header">
+        <div class="brand-row">
+          <img src="/static/icon.svg" alt="" width="30" height="30" />
+          <div class="brand-text">
+            <span class="brand-name">LocalCloud</span>
+            <span id="sidebar-device-name" class="brand-device">PC</span>
+          </div>
+        </div>
+        <button id="sidebar-close-btn" class="icon-btn mobile-only" aria-label="Menü schließen">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <!-- Devices Section -->
+        <div class="nav-section">
+          <div class="nav-section-title">Geräte</div>
+          <div id="devices-list" class="nav-list"></div>
+        </div>
+
+        <!-- Quick Access -->
+        <div class="nav-section">
+          <div class="nav-section-title">Schnellzugriff</div>
+          <div id="quick-access-list" class="nav-list"></div>
+        </div>
+
+        <!-- Drives -->
+        <div class="nav-section">
+          <div class="nav-section-title">Laufwerke</div>
+          <div id="drives-list" class="nav-list"></div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="open-connect-btn" class="sidebar-action-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+          <span>WLAN &amp; Tailscale</span>
+        </button>
+        <div class="sidebar-footer-row">
+          <button id="open-settings-btn" class="icon-btn" title="Einstellungen" aria-label="Einstellungen">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          </button>
+          <button id="theme-toggle-btn" class="icon-btn" title="Design wechseln" aria-label="Design wechseln">
+            <svg id="theme-icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+          <button id="open-power-btn" class="icon-btn" title="PC ausschalten / Energieoptionen" aria-label="PC Energieoptionen">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+          </button>
+          <button id="logout-btn" class="icon-btn" title="Abmelden" aria-label="Abmelden">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-area">
+      <!-- Top Toolbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="sidebar-open-btn" class="icon-btn mobile-only" aria-label="Menü öffnen">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <button id="nav-up-btn" class="icon-btn" title="Übergeordneter Ordner" aria-label="Übergeordneter Ordner">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <nav id="breadcrumbs" class="breadcrumbs" aria-label="Pfad"></nav>
+        </div>
+
+        <div class="topbar-right">
+          <div class="search-box">
+            <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input id="search-input" type="search" placeholder="In diesem Ordner suchen..." aria-label="Dateien suchen" />
+            <button id="search-clear-btn" class="search-clear hidden" aria-label="Suche leeren">&times;</button>
+          </div>
+
+          <button id="hidden-toggle-btn" class="icon-btn" title="Versteckte Dateien anzeigen" aria-label="Versteckte Dateien umschalten">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+
+          <div class="segmented" role="group" aria-label="Ansicht">
+            <button id="view-list-btn" class="segmented-btn active" title="Listenansicht" aria-label="Listenansicht">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            </button>
+            <button id="view-grid-btn" class="segmented-btn" title="Kachelansicht" aria-label="Kachelansicht">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            </button>
+          </div>
+
+          <button id="new-folder-btn" class="btn btn-secondary">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
+            <span class="hide-sm">Neuer Ordner</span>
+          </button>
+
+          <button id="upload-btn" class="btn btn-primary">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Hochladen</span>
+          </button>
+          <input id="file-upload-input" type="file" multiple class="hidden" />
+        </div>
+      </header>
+
+      <!-- Selection & Clipboard Action Bar -->
+      <div id="action-bar" class="action-bar hidden">
+        <div class="action-bar-left">
+          <span id="action-bar-count" class="action-count">0 ausgewählt</span>
+          <button id="action-select-all" class="btn-link">Alle auswählen</button>
+          <button id="action-clear" class="btn-link">Aufheben</button>
+        </div>
+        <div class="action-bar-right">
+          <button id="act-download" class="btn btn-secondary btn-sm">Herunterladen</button>
+          <button id="act-copy" class="btn btn-secondary btn-sm">Kopieren</button>
+          <button id="act-cut" class="btn btn-secondary btn-sm">Ausschneiden</button>
+          <button id="act-paste" class="btn btn-primary btn-sm hidden">Hier einfügen</button>
+          <button id="act-rename" class="btn btn-secondary btn-sm">Umbenennen</button>
+          <button id="act-delete" class="btn btn-danger btn-sm">Löschen</button>
+        </div>
+      </div>
+
+      <!-- Explorer Body -->
+      <section id="drop-zone" class="explorer-body" aria-label="Dateiliste">
+        <div id="drop-overlay" class="drop-overlay hidden">
+          <div class="drop-overlay-inner">
+            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <p>Dateien hier ablegen zum Hochladen</p>
+          </div>
+        </div>
+
+        <div id="status-strip" class="status-strip">
+          <span id="status-summary">Lade...</span>
+          <div class="sort-controls">
+            <label for="sort-select" class="sr-only">Sortieren nach</label>
+            <select id="sort-select" class="select-compact">
+              <option value="name">Name</option>
+              <option value="mtime">Geändert</option>
+              <option value="size">Größe</option>
+              <option value="type">Typ</option>
+            </select>
+            <button id="sort-order-btn" class="icon-btn icon-btn-sm" title="Sortierrichtung umkehren" aria-label="Sortierrichtung">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="file-container" class="file-list-view"></div>
+
+        <div id="empty-state" class="empty-state hidden">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <p id="empty-state-title">Dieser Ordner ist leer</p>
+          <span id="empty-state-sub">Ziehe Dateien hierher oder klicke auf „Hochladen“.</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Upload Progress Toast -->
+  <div id="upload-progress" class="upload-progress hidden" role="status">
+    <div class="upload-progress-head">
+      <span id="upload-progress-label">Wird hochgeladen...</span>
+      <span id="upload-progress-pct">0%</span>
+    </div>
+    <div class="progress-track">
+      <div id="upload-progress-bar" class="progress-fill" style="width: 0%"></div>
+    </div>
+  </div>
+
+  <!-- Preview Modal -->
+  <div id="preview-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+    <div class="modal modal-preview">
+      <div class="modal-header">
+        <div class="preview-meta">
+          <h2 id="preview-title" class="modal-title">Vorschau</h2>
+          <span id="preview-info" class="modal-subtitle"></span>
+        </div>
+        <div class="modal-header-actions">
+          <button id="preview-prev-btn" class="icon-btn" title="Vorherige Datei" aria-label="Vorherige Datei">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button id="preview-next-btn" class="icon-btn" title="Nächste Datei" aria-label="Nächste Datei">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <a id="preview-download-btn" class="btn btn-primary btn-sm" download>Herunterladen</a>
+          <button id="preview-close-btn" class="icon-btn" aria-label="Schließen">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="preview-body" class="preview-body"></div>
+    </div>
+  </div>
+
+  <!-- Connect (WLAN & Tailscale) Modal -->
+  <div id="connect-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="connect-title">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h2 id="connect-title" class="modal-title">Tablet verbinden (WLAN &amp; Tailscale)</h2>
+        <button class="icon-btn modal-close" data-close="connect-modal" aria-label="Schließen">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-text">Öffne eine dieser Adressen im Browser deines Android-Tablets (und tippe dort auf „Zum Startbildschirm hinzufügen“ für das App-Feeling):</p>
+
+        <div class="connect-group">
+          <div class="connect-label">Heim-WLAN (lokal)</div>
+          <div id="connect-lan-list" class="url-list"></div>
+        </div>
+
+        <div class="connect-group">
+          <div class="connect-label">Unterwegs &amp; WLAN über Tailscale</div>
+          <div id="connect-ts-list" class="url-list"></div>
+        </div>
+
+        <div class="connect-group">
+          <div class="connect-label">Android-Begleit-App verbinden (PC → Tablet Zugriff)</div>
+          <p class="muted-text" style="font-size:12.5px">Trage in der Android-App eine der Adressen oben und diesen Verbindungs-Token ein:</p>
+          <div id="connect-token-wrap" class="url-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="settings-title" class="modal-title">Einstellungen</h2>
+        <button class="icon-btn modal-close" data-close="settings-modal" aria-label="Schließen">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="change-pw-form" class="stack">
+          <div class="field">
+            <label for="cur-pw">Aktuelles Passwort</label>
+            <input id="cur-pw" type="password" required />
+          </div>
+          <div class="field">
+            <label for="new-pw">Neues Passwort</label>
+            <input id="new-pw" type="password" required minlength="4" />
+          </div>
+          <p id="settings-msg" class="form-error hidden"></p>
+          <button type="submit" class="btn btn-primary">Passwort ändern</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Power Modal -->
+  <div id="power-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="power-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="power-title" class="modal-title">PC-Energieoptionen</h2>
+        <button class="icon-btn modal-close" data-close="power-modal" aria-label="Schließen">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body stack">
+        <p class="muted-text">Steuere deinen Windows-11-PC aus der Ferne. Bei „Herunterfahren“ und „Neu starten“ hast du 10 Sekunden Zeit zum Abbrechen.</p>
+
+        <div id="power-countdown-box" class="connect-note hidden" style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <span id="power-countdown-text">PC fährt herunter...</span>
+          <button id="power-cancel-btn" class="btn btn-secondary btn-sm">Abbrechen</button>
+        </div>
+
+        <button id="power-shutdown-btn" class="btn btn-danger btn-block">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+          <span>PC herunterfahren</span>
+        </button>
+
+        <button id="power-restart-btn" class="btn btn-secondary btn-block">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span>PC neu starten</span>
+        </button>
+
+        <button id="power-sleep-btn" class="btn btn-secondary btn-block">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span>Energiesparmodus (Standby)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input / Confirm Modal -->
+  <div id="dialog-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="dialog-title" class="modal-title">Aktion</h2>
+        <button class="icon-btn modal-close" data-close="dialog-modal" aria-label="Schließen">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="dialog-form" class="modal-body stack">
+        <p id="dialog-message" class="muted-text hidden"></p>
+        <div id="dialog-input-wrap" class="field hidden">
+          <input id="dialog-input" type="text" />
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-secondary modal-close" data-close="dialog-modal">Abbrechen</button>
+          <button type="submit" id="dialog-confirm-btn" class="btn btn-primary">Bestätigen</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
